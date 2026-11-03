@@ -359,69 +359,6 @@ th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: upper
   border-top: 1px dashed var(--bd);
 }
 
-/* Database Settings Modal */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  animation: fadeIn 0.2s ease-out;
-}
-.modal-box {
-  background: var(--card);
-  border: 1px solid var(--bd);
-  border-radius: var(--radius);
-  max-width: 520px;
-  width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: 22px;
-  box-shadow: 0 16px 36px rgba(0,0,0,0.25);
-  position: relative;
-}
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--bd);
-}
-.modal-head h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
-.badge-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  padding: 3px 8px;
-  border-radius: 99px;
-  font-weight: 500;
-}
-.badge-status.cloud { background: var(--soft); color: var(--pr); border: 1px solid var(--pr); }
-.badge-status.local { background: var(--bd); color: var(--mut); }
-.guide-card {
-  background: var(--bg);
-  border: 1px solid var(--bd);
-  border-radius: 8px;
-  padding: 12px;
-  font-size: 12px;
-  color: var(--mut);
-  margin-top: 14px;
-}
-.guide-card code {
-  background: var(--card);
-  padding: 2px 5px;
-  border-radius: 4px;
-  border: 1px solid var(--bd);
-  color: var(--tx);
-}
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-10px); }
@@ -443,57 +380,15 @@ th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: upper
         <span class="dot" id="netDot"></span>
         <span id="netText">Online</span>
       </span>
-      <button class="s" id="dbModalBtn" title="Pengaturan Database Supabase">☁️ <span id="dbBadge" style="font-size:11px; font-weight:600;">Lokal</span></button>
+      <span class="net-status" id="dbStatus" title="Status Database Supabase">
+        <span class="dot" id="dbDot"></span>
+        <span id="dbText">Lokal</span>
+      </span>
       <button class="s" id="themeToggle" aria-label="Ganti tema" title="Ganti mode gelap/terang">🌙</button>
       <button class="s p" id="btnInstallHeader" style="display:none;" title="Pasang di Layar Utama">📲 Pasang</button>
     </div>
   </div>
 </header>
-
-<!-- Modal Pengaturan Supabase Database -->
-<div class="modal-overlay" id="dbModal" style="display: none;">
-  <div class="modal-box">
-    <div class="modal-head">
-      <h3>
-        <span>☁️</span> Database Supabase
-        <span class="badge-status local" id="dbStatusBadge">Penyimpanan Lokal</span>
-      </h3>
-      <button class="close-banner" id="btnCloseDbModal" style="color:var(--tx); font-size:22px; padding:0 6px;">×</button>
-    </div>
-
-    <p style="font-size:13px; color:var(--mut); margin:0 0 14px;">
-      Hubungkan ke cloud Supabase agar data stok tersimpan di PostgreSQL cloud dan tersinkronisasi otomatis di Android &amp; iPhone.
-    </p>
-
-    <div style="display:flex; flex-direction:column; gap:12px;">
-      <div class="f">
-        <label for="sbUrlInput">Project URL Supabase</label>
-        <input id="sbUrlInput" type="url" placeholder="https://xxxxxxxxxxxx.supabase.co">
-      </div>
-      <div class="f">
-        <label for="sbKeyInput">Anon / Public API Key</label>
-        <input id="sbKeyInput" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
-      </div>
-    </div>
-
-    <div class="msg" id="sbMsg"></div>
-
-    <div class="row" style="margin-top:14px; gap:8px;">
-      <button class="p" id="btnSaveSb">Simpan &amp; Hubungkan</button>
-      <button class="d" id="btnDisconnectSb" style="display:none;">Putus Koneksi (Mode Lokal)</button>
-      <button class="s" id="btnSyncLocalToSb" style="display:none;" title="Unggah data yang ada di perangkat ini ke Supabase">⬆️ Upload Data Lokal ke Cloud</button>
-    </div>
-
-    <div class="guide-card">
-      <strong>📌 Cara Menghubungkan Supabase:</strong>
-      <ol style="margin:6px 0 0; padding-left:18px; line-height:1.6;">
-        <li>Buka dashboard <b>supabase.com</b> &gt; buat project baru.</li>
-        <li>Buka menu <b>SQL Editor</b> &gt; jalankan skrip dari <code>supabase_schema.sql</code>.</li>
-        <li>Buka <b>Project Settings (⚙️)</b> &gt; <b>API</b> &gt; salin <b>Project URL</b> &amp; <b>anon public key</b> lalu tempel di atas.</li>
-      </ol>
-    </div>
-  </div>
-</div>
 
 <div class="wrap">
   <!-- Android & Desktop Install Banner -->
@@ -641,8 +536,6 @@ th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: upper
 <script>
 (function() {
   var KEY = "stokin_p5_v1";
-  var SB_URL_KEY = "stokin_sb_url";
-  var SB_KEY_KEY = "stokin_sb_key";
 
   // Data Store Seed
   var seed = function() {
@@ -705,8 +598,9 @@ th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: upper
   }
 
   function getStoredCredentials() {
-    var url = localStorage.getItem(SB_URL_KEY) || (window.STOKIN_CONFIG && window.STOKIN_CONFIG.supabaseUrl) || "";
-    var key = localStorage.getItem(SB_KEY_KEY) || (window.STOKIN_CONFIG && window.STOKIN_CONFIG.supabaseAnonKey) || "";
+    var conf = window.STOKIN_CONFIG || {};
+    var url = conf.supabaseUrl || "";
+    var key = conf.supabaseAnonKey || "";
     return { url: cleanSupabaseUrl(url), key: key.trim() };
   }
 
@@ -728,22 +622,11 @@ th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: upper
 
   function updateDbBadge(connected) {
     isCloudActive = connected;
-    var b = $("dbBadge");
-    var mb = $("dbStatusBadge");
-    if (connected) {
-      b.textContent = "Cloud";
-      b.style.color = "var(--pr)";
-      mb.textContent = "🟢 Terhubung Cloud";
-      mb.className = "badge-status cloud";
-      $("btnDisconnectSb").style.display = "inline-flex";
-      $("btnSyncLocalToSb").style.display = "inline-flex";
-    } else {
-      b.textContent = "Lokal";
-      b.style.color = "var(--mut)";
-      mb.textContent = "⚪ Penyimpanan Lokal";
-      mb.className = "badge-status local";
-      $("btnDisconnectSb").style.display = "none";
-      $("btnSyncLocalToSb").style.display = "none";
+    var dot = $("dbDot");
+    var txt = $("dbText");
+    if (dot && txt) {
+      dot.className = "dot" + (connected ? "" : " off");
+      txt.textContent = connected ? "Cloud" : "Lokal";
     }
   }
 
@@ -800,99 +683,6 @@ th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: upper
     }
   }
 
-  // Database Modal UI Handlers
-  $("dbModalBtn").onclick = function() {
-    var creds = getStoredCredentials();
-    $("sbUrlInput").value = creds.url;
-    $("sbKeyInput").value = creds.key;
-    $("sbMsg").textContent = "";
-    $("dbModal").style.display = "flex";
-  };
-
-  $("btnCloseDbModal").onclick = function() {
-    $("dbModal").style.display = "none";
-  };
-
-  $("dbModal").onclick = function(e) {
-    if (e.target === $("dbModal")) $("dbModal").style.display = "none";
-  };
-
-  $("btnSaveSb").onclick = async function() {
-    var url = cleanSupabaseUrl($("sbUrlInput").value);
-    var key = $("sbKeyInput").value.trim();
-
-    if (!url || !key) {
-      return flash($("sbMsg"), "Mohon isi Project URL dan API Key.");
-    }
-    if (!window.supabase) {
-      return flash($("sbMsg"), "Library Supabase belum termuat (pastikan online).");
-    }
-
-    try {
-      flash($("sbMsg"), "Menghubungkan ke Supabase...", 1);
-      var testClient = window.supabase.createClient(url, key);
-      var testRes = await testClient.from('categories').select('name').limit(1);
-
-      if (testRes.error) {
-        throw new Error(testRes.error.message);
-      }
-
-      localStorage.setItem(SB_URL_KEY, url);
-      localStorage.setItem(SB_KEY_KEY, key);
-      sbClient = testClient;
-
-      await syncFromCloud();
-      flash($("sbMsg"), "✓ Berhasil terhubung ke Supabase!", 1);
-      setTimeout(function() {
-        $("dbModal").style.display = "none";
-      }, 1200);
-    } catch(err) {
-      flash($("sbMsg"), "Gagal terhubung: " + err.message);
-    }
-  };
-
-  $("btnDisconnectSb").onclick = function() {
-    if (confirm("Putus koneksi Supabase dan gunakan mode penyimpanan lokal?")) {
-      localStorage.removeItem(SB_URL_KEY);
-      localStorage.removeItem(SB_KEY_KEY);
-      if (realtimeChannel && sbClient) {
-        sbClient.removeChannel(realtimeChannel);
-        realtimeChannel = null;
-      }
-      sbClient = null;
-      updateDbBadge(false);
-      flash($("sbMsg"), "Koneksi diputus. Menggunakan mode lokal.", 1);
-    }
-  };
-
-  $("btnSyncLocalToSb").onclick = async function() {
-    if (!sbClient) return alert("Belum terhubung ke Supabase.");
-    if (!confirm("Unggah seluruh kategori (" + S.cats.length + ") dan barang (" + S.items.length + ") dari lokal ke Supabase?")) return;
-
-    try {
-      flash($("sbMsg"), "Mengunggah kategori...", 1);
-      for (var i = 0; i < S.cats.length; i++) {
-        await sbClient.from('categories').upsert({ name: S.cats[i] }, { onConflict: 'name' });
-      }
-
-      flash($("sbMsg"), "Mengunggah data barang...", 1);
-      for (var j = 0; j < S.items.length; j++) {
-        var it = S.items[j];
-        await sbClient.from('items').upsert({
-          name: it.name,
-          cat: it.cat,
-          qty: it.qty,
-          unit: it.unit,
-          min: it.min
-        }, { onConflict: 'name,cat' });
-      }
-
-      await syncFromCloud();
-      flash($("sbMsg"), "✓ Seluruh data lokal berhasil diunggah ke Supabase!", 1);
-    } catch(e) {
-      flash($("sbMsg"), "Gagal unggah: " + e.message);
-    }
-  };
 
   // -------------------------------------------------------------
   // RENDERING LOGIC
