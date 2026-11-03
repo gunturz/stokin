@@ -1,5 +1,5 @@
 // StokIn - Service Worker (Offline-first PWA)
-const CACHE_NAME = 'stokin-pwa-v1.0.0';
+const CACHE_NAME = 'stokin-pwa-v1.0.1';
 
 const PRECACHE_ASSETS = [
   './',
