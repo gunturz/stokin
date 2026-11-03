@@ -380,10 +380,6 @@ th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: upper
         <span class="dot" id="netDot"></span>
         <span id="netText">Online</span>
       </span>
-      <span class="net-status" id="dbStatus" title="Status Database Supabase">
-        <span class="dot" id="dbDot"></span>
-        <span id="dbText">Lokal</span>
-      </span>
       <button class="s" id="themeToggle" aria-label="Ganti tema" title="Ganti mode gelap/terang">🌙</button>
       <button class="s p" id="btnInstallHeader" style="display:none;" title="Pasang di Layar Utama">📲 Pasang</button>
     </div>
@@ -622,12 +618,6 @@ th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: upper
 
   function updateDbBadge(connected) {
     isCloudActive = connected;
-    var dot = $("dbDot");
-    var txt = $("dbText");
-    if (dot && txt) {
-      dot.className = "dot" + (connected ? "" : " off");
-      txt.textContent = connected ? "Cloud" : "Lokal";
-    }
   }
 
   async function syncFromCloud() {
