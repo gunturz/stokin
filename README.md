@@ -23,3 +23,25 @@ PWA inventaris untuk UMKM. Jalankan `python -m http.server 8071 --bind 127.0.0.1
 ## Pengujian
 
 Jalankan server lokal di port 8071. Dengan Python Playwright dan Chromium terpasang, jalankan `python smoke.py`. Tes memblokir permintaan HTTPS eksternal dan menyimulasikan server untuk menguji konflik serta pemulihan koneksi. Tes ini tidak menguji pengiriman email atau Supabase produksi.
+
+## Persetujuan langganan StokIn
+
+Harga rencana dari revisi P9–P12 adalah Rp49.000 per pengguna per bulan. Mode demo dan penyimpanan lokal tetap dapat dibuka tanpa berlangganan. Pembayaran berlaku untuk akun cloud, dengan perpanjangan manual.
+
+### Persiapan
+
+1. Cadangkan database dan jalankan seluruh `supabase_schema.sql` terbaru di SQL Editor **sebelum** menerbitkan aplikasi baru. Semua akun yang sudah ada saat migrasi pertama diberi akses tanpa tanggal akhir. Menjalankan ulang skrip tidak menyetujui ulang akun yang sudah tercatat. Tabel lama tetap tersimpan.
+2. Periksa pengaturan konfirmasi email dan alamat kembali Netlify di Supabase Auth. Terbitkan versi web baru berikut sw.js. Sebelum migrasi, pendaftaran web baru ditunda dan akun lama tetap memakai skema lama. Pembatasan langganan di server baru berlaku setelah migrasi.
+3. Pengguna mendaftar dengan email dan kata sandi sendiri. Setelah pendaftaran, StokIn membuka draf WhatsApp ke Guntur. Jika browser memblokir jendela, tekan tombol WhatsApp di halaman aktivasi. Pengguna memeriksa dan mengirim sendiri pesannya. Admin tidak memerlukan kata sandi, OTP atau tautan konfirmasi pengguna.
+
+### Menerima pembayaran sebagai admin
+
+1. Di Supabase → Authentication → Users, cocokkan email dan pastikan sudah terkonfirmasi. Di Table Editor → stokin_access, cari email yang sama. Salin owner_id dan cocokkan dengan ID pengguna. Periksa valid_until. Jika active benar dan valid_until kosong, akun lama sudah aktif tanpa batas waktu.
+2. Sepakati nominal dan petunjuk pembayaran di WhatsApp. Cocokkan transaksi masuk dengan catatan rekening sebelum mengaktifkan akses. Gunakan kode transaksi unik tanpa data pribadi sebagai referensi.
+3. Di Table Editor → stokin_payments → Insert row, isi owner_id dengan ID tadi dan reference dengan kode transaksi. Biarkan approved_at memakai nilai bawaan. Simpan sekali. Jangan mengubah active secara manual untuk aktivasi pelanggan baru.
+4. Periksa valid_until di stokin_access. Periode satu bulan kalender dihitung di zona Asia/Jakarta dari waktu persetujuan atau dari akhir masa aktif jika diperpanjang lebih awal. Referensi duplikat ditolak. Menghapus catatan pembayaran tidak membatalkan periode yang sudah diberikan.
+5. Minta pengguna masuk atau menekan Cek status aktivasi. Jika masa berlangganan habis, akses database ditutup. Data tetap tersimpan untuk perpanjangan. Tidak ada penagihan otomatis. Salinan browser yang sudah tersimpan tidak dihapus dari jarak jauh.
+
+### Uji migrasi
+
+`test_access.sql` hanya untuk cluster PostgreSQL sementara yang kosong dengan wal_level=logical. Skrip membuat tiruan peran dan skema auth. Jangan jalankan skrip tes di Supabase produksi.

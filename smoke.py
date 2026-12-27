@@ -6,7 +6,7 @@ with sync_playwright() as pw:
     p.set_default_timeout(3000)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.route('https://**/*',lambda route:route.abort())
+    p.context.route('https://**/*',lambda route:route.abort())
     p.goto('http://127.0.0.1:8071/')
     def click(s): p.locator('[data-do="'+s+'"]:visible').first.click()
     def tab(i):
@@ -14,7 +14,8 @@ with sync_playwright() as pw:
         assert p.evaluate('document.body.scrollWidth<=innerWidth'),i
     def field(k,v):p.locator('[name='+k+']:visible').fill(str(v))
     def submit():p.locator('dialog button[type=submit]').click()
-    p.evaluate('''window.requests=[];db={auth:{
+    p.evaluate('''window.requests=[];window.ready=false;
+        db={rpc:async()=>({data:window.ready}),auth:{
         signUp:async f=>{requests.push(f.options.emailRedirectTo);return {data:{}}},
         resetPasswordForEmail:async (email,opts)=>{requests.push(opts.redirectTo);return {data:{}}},
         signInWithPassword:async ()=>({error:{code:'invalid_credentials'}})
@@ -24,8 +25,19 @@ with sync_playwright() as pw:
     field('password','test12345')
     p.click('#reveal')
     assert p.input_value('#password')=='test12345' and p.get_attribute('#password','type')=='text'
+    assert 'Rp49.000' in p.inner_text('.offer')
     p.click('#auth button[type=submit]')
-    assert 'mengonfirmasi' in p.inner_text('#authMessage')
+    assert 'Tidak perlu membayar' in p.inner_text('#authMessage')
+    assert p.evaluate('requests.length')==0
+    p.evaluate('window.ready=true')
+    with p.context.expect_event('request',predicate=lambda r:r.url.startswith('https://wa.me/')) as sent:
+        p.click('#auth button[type=submit]')
+    assert 'mengonfirmasi' in p.inner_text('#activation')
+    url=p.get_attribute('#pay','href')
+    assert sent.value.url==url and 'test12345' not in url and 'test%40example.invalid' in url
+    assert 'Rp49.000' in url and url.startswith('https://wa.me/6285773619792?')
+    assert p.evaluate('document.body.scrollWidth<=innerWidth')
+    click('backLogin')
     click('forgot')
     assert p.input_value('#authEmail')=='test@example.invalid'
     p.click('#auth button[type=submit]')
@@ -33,6 +45,10 @@ with sync_playwright() as pw:
     field('password','invalid123')
     p.click('#auth button[type=submit]')
     assert 'salah' in p.inner_text('#authMessage')
+    assert p.evaluate('''async ()=>{
+      db={rpc:async()=>({error:{code:'PGRST202'}}),from:()=>({select:()=>({limit:async()=>({error:{code:'PGRST205'}})})})};
+      return await getAccess()==='active';
+    }''')
     click('demo')
     for i in range(5):tab(i)
     tab(1)
@@ -69,14 +85,27 @@ with sync_playwright() as pw:
       window.remote=null;
       window.fail=false;
       user={id:'test-1',email:'test@example.test'};
-      db={channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){},
+      window.approval='pending';
+      leave();render();
+      db={auth:{signInWithPassword:async()=>({data:{session:{},user}})},
+        rpc:async()=>({data:window.approval}),channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){},
         from(){return {select(){return this},eq(){return this},
          async maybeSingle(){return fail?{error:Error('offline')}:{data:structuredClone(remote)}},
          insert(v){this.next=v;return this},update(v){this.next=v;return this},
          async single(){remote=structuredClone(this.next);return {data:remote}}}}};
-      start('cloud');
     }""")
-    p.wait_for_function('!busy')
+    field('email','test@example.test')
+    field('password','test12345')
+    p.click('#auth button[type=submit]')
+    p.wait_for_selector('#activation')
+    assert p.evaluate("mode==='' && remote===null")
+    p.evaluate("approval='expired'")
+    click('checkAccess')
+    assert 'berakhir' in p.inner_text('#activation')
+    p.evaluate("approval='active'")
+    click('checkAccess')
+    p.wait_for_function("mode==='cloud' && !busy")
+    print('PASS WhatsApp draft, pending, expiry, activation')
     click('item');field('name','Tepung');field('cat','Bahan');field('qty',8);submit()
     p.wait_for_function('remote?.revision===1 && !dirty')
     p.evaluate("fail=true")

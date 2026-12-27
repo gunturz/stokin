@@ -85,6 +85,11 @@ async function sync(discard=false){
     const {data:remote,error}=await table().select('revision,payload').eq('owner_id',owner).maybeSingle();
     if(!unchanged())return;
     if(error)throw error;
+    if(!remote){
+      const access=await getAccess();
+      if(!unchanged())return;
+      if(access!=='active'){waiting(user.email,true,access);return}
+    }
     if(dirty&&!discard&&remote?.payload._version!==state._version){
       if((remote?.revision||0)!==revision){conflict=true;return}
       const payload={...state};delete payload._pending;delete payload._revision;
@@ -143,7 +148,7 @@ const field=(label,name,value='',type='text',extra='')=>`<label>${label}<input r
 const info=`<details><summary>Tentang & kontak</summary><p>StokIn membantu pemilik usaha mencatat persediaan, memantau barang keluar dan menyusun daftar belanja.</p>
 <a class="lite" href="https://wa.me/6285773619792" target="_blank" rel="noopener noreferrer">WhatsApp Guntur · 085773619792</a></details>
 <details><summary>Privasi & ketentuan layanan</summary><p>Mode lokal dan demo menyimpan data di browser ini sampai dihapus. Akun menggunakan email untuk autentikasi Supabase dan menyimpan data usaha di database serta perangkat. Keluar dari akun menghapus salinan yang sudah tersinkron di perangkat ini. Hindari memasukkan data pribadi pelanggan. Berkas ekspor memuat data usaha.</p>
-<p>Berbagi daftar belanja membuka WhatsApp dengan teks daftar. Periksa penerima sebelum mengirim. StokIn tidak memproses pesanan khusus, pembayaran, pembatalan, atau pengembalian dana. Hubungi Guntur untuk bantuan atau permintaan penghapusan akun.</p></details>`;
+<p>Berbagi daftar belanja membuka WhatsApp dengan teks daftar. Periksa penerima sebelum mengirim. Langganan cloud diperpanjang secara manual. Anda bisa berhenti kapan saja dengan tidak memperpanjang. WhatsApp membuka draf berisi email akun untuk verifikasi pembayaran manual oleh Guntur. Periksa rincian sebelum membayar. Untuk pembatalan atau pengembalian dana, hubungi admin. Hubungi Guntur untuk bantuan atau permintaan penghapusan akun.</p></details>`;
 
 function landing(){
   document.querySelector('nav').hidden=true;
@@ -302,13 +307,73 @@ function csv(action){
   download((hist?'riwayat':action==='csv'?'stok':'belanja')+'.csv','\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
 
+
+const plan='Rp49.000 per pengguna per bulan';
+const offer=`<div class="offer"><small>Harga rencana</small><strong>${plan}</strong><small>Aktif satu bulan sejak persetujuan admin. Perpanjangan manual.</small></div>`;
+const adminPhone='6285773619792';
+function paymentLink(email){
+  const text=`Halo Guntur, saya ingin berlangganan StokIn untuk akun ${email}. Harga rencana ${plan}. Mohon cek status akun dan konfirmasi nominal serta cara pembayaran. Terima kasih.`;
+  return `https://wa.me/${adminPhone}?text=${encodeURIComponent(text)}`;
+}
+function waiting(email,signedIn,access='pending'){
+  const failed=access==='error',expired=access==='expired';
+  leave();
+  document.querySelector('nav').hidden=true;
+  $('main').innerHTML=`<section id="activation" class="access">
+    <span class="pill ${failed?'bad':'lite'}">${failed?'Status belum tersedia':'Aktivasi akun'}</span>
+    <h1>${failed?'Akses belum bisa diperiksa':expired?'Masa akses telah berakhir':'Menunggu konfirmasi admin'}</h1>
+    <strong>${esc(email)}</strong>
+    ${failed?'<p>Periksa koneksi dan coba lagi. Jika kendala berlanjut, hubungi Guntur. Jangan melakukan pembayaran ulang.</p>':`
+    ${offer}<ol>
+      ${signedIn?'':'<li>Periksa email untuk mengonfirmasi akun. Jika sudah punya akun, masuk untuk memeriksa statusnya.</li>'}
+      <li>Hubungi Guntur di WhatsApp untuk mengecek akun dan rincian pembayaran.</li>
+      <li>Setelah pembayaran diverifikasi, admin akan mengaktifkan akses toko Anda.</li>
+    </ol>
+    <p class="mut">Sudah membayar? Tunggu konfirmasi tanpa membayar lagi. Jangan bagikan kata sandi atau kode verifikasi.</p>`}
+    <a class="wide ${failed?'':'primary'}" id="pay" href="${failed?'https://wa.me/'+adminPhone:esc(paymentLink(email))}" target="_blank" rel="noopener noreferrer">WhatsApp Guntur &middot; 085773619792</a>
+    ${signedIn?btn('checkAccess','Cek status aktivasi','wide')+btn('exit','Keluar akun','textBtn localBtn'):btn('backLogin','Kembali ke halaman masuk','wide')}
+    <p id="accessMessage" role="status"></p>
+  </section>`;
+  if(!signedIn)$('main').querySelector('[data-do=backLogin]').onclick=()=>{
+    landing();$('authEmail').value=email;
+  };
+  window.scrollTo(0,0);
+}
+async function getAccess(){
+  const {data,error}=await db.rpc('stokin_status');
+  // Kompatibilitas hanya untuk skema lama sebelum migrasi, bukan kegagalan jaringan.
+  if(error?.code==='PGRST202'){
+    const probe=await db.from('stokin_access').select('active').limit(0);
+    if(probe.error?.code==='PGRST205')return 'active';
+  }
+  if(error||!['active','expired','pending'].includes(data))throw Error('Tidak dapat membaca status akun.');
+  return data;
+}
+async function checkAccess(){
+  const token=epoch,account=user;
+  if(!account)return;
+  const check=document.querySelector('[data-do=checkAccess]');
+  if(check)check.disabled=true;
+  let access;
+  try{access=await getAccess()}
+  catch{
+    if(token===epoch&&user?.id===account.id)waiting(account.email,true,'error');
+    return;
+  }
+  if(token!==epoch||user?.id!==account.id)return;
+  if(access==='active')start('cloud');
+  else{
+    waiting(account.email,true,access);
+    if(check)$('accessMessage').textContent='Admin belum mengaktifkan akun ini.';
+  }
+}
 let recovering=false;
 function authForm(type){
   const login=type==='login',signup=type==='signup',forgot=type==='forgot',recover=type==='recover';
   const email=$('authEmail')?.value||'';
   const [title,tip,submit]={
     login:['Selamat datang kembali','Masuk untuk mengelola stok toko Anda.','Masuk'],
-    signup:['Buat akun StokIn','Simpan dan akses stok Anda dari berbagai perangkat.','Buat akun'],
+    signup:['Buat akun StokIn','Setelah daftar, WhatsApp akan membuka pesan berisi email akun untuk konfirmasi pembayaran ke Guntur.','Daftar & lanjut ke WhatsApp'],
     forgot:['Lupa kata sandi?','Masukkan email akun Anda untuk menerima tautan pemulihan.','Kirim tautan pemulihan'],
     recover:['Atur kata sandi baru','Gunakan minimal 8 karakter.','Simpan kata sandi baru']
   }[type];
@@ -316,7 +381,7 @@ function authForm(type){
   switcher.hidden=forgot||recover;
   switcher.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.do===type));
   $('authPanel').innerHTML=`<h1>${title}</h1><p class="mut">${tip}</p>
-    <form id="auth" autocomplete="on">
+    ${signup?offer:''}<form id="auth" autocomplete="on">
     ${recover?'':`<label for="authEmail">Alamat email</label>
       <div class="control"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
       <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="nama@email.com" required value="${esc(email)}"></div>`}
@@ -327,7 +392,8 @@ function authForm(type){
       <button type="button" id="reveal" aria-label="Tampilkan kata sandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M3 3l18 18"/></svg></button></div>`}
     <p id="authMessage" role="alert"></p>
     <button class="primary wide" type="submit">${submit}</button></form>
-    ${forgot||recover?btn('login','? Kembali ke halaman masuk','textBtn'):''}`;
+    ${forgot||recover?btn('login','Kembali ke halaman masuk','textBtn'):''}`;
+  if(signup)$('authMessage').before(Object.assign(document.createElement('small'),{textContent:'Buat kata sandi sendiri. Jangan berikan kata sandi atau kode verifikasi kepada admin.'}));
   if(!forgot)$('reveal').onclick=()=>{
     const visible=$('password').type==='password';
     $('password').type=visible?'text':'password';
@@ -341,25 +407,47 @@ function authForm(type){
     if(button.disabled)return;
     const f=Object.fromEntries(new FormData(form));
     const message=$('authMessage');
-    message.textContent='';button.disabled=true;button.textContent='Memproses?';
-    document.querySelectorAll('.welcome [data-do]').forEach(b=>b.disabled=true);
+    let paymentWindow;
     try{
+      if(signup&&db){
+        paymentWindow=window.open('about:blank','_blank');
+        if(paymentWindow){
+          paymentWindow.opener=null;
+          paymentWindow.document.title='StokIn';
+          paymentWindow.document.body.textContent='Menyiapkan pendaftaran StokIn...';
+        }
+      }
+      message.textContent='';button.disabled=true;button.textContent='Memproses...';
+      document.querySelectorAll('.welcome [data-do]').forEach(b=>b.disabled=true);
       if(!db)throw Error('Layanan akun belum terhubung. Periksa internet atau gunakan mode demo.');
+      if(signup){
+        const ready=await db.rpc('stokin_registration_ready');
+        if(ready.error||ready.data!==true)throw Error('Pendaftaran sementara belum tersedia. Silakan coba lagi nanti atau gunakan demo. Tidak perlu membayar.');
+      }
       const redirectTo=location.origin+location.pathname;
       const result=await ({login:()=>db.auth.signInWithPassword(f),signup:()=>db.auth.signUp({...f,options:{emailRedirectTo:redirectTo}}),
         forgot:()=>db.auth.resetPasswordForEmail(f.email,{redirectTo}),recover:()=>db.auth.updateUser(f)})[type]();
       if(result.error)throw result.error;
-      if(result.data.session||recover){
-        recovering=false;user=result.data.user;start('cloud');
+      if(signup){
+        const signedIn=!!result.data.session;
+        if(signedIn)user=result.data.user;
+        waiting(f.email,signedIn);
+        if(paymentWindow&&!paymentWindow.closed){
+          paymentWindow.location.replace(paymentLink(f.email));
+          paymentWindow=null;
+        }
+      }else if(result.data.session||recover){
+        recovering=false;user=result.data.user;await checkAccess();
       }else{
         authForm('login');
         $('authMessage').className='success';
-        $('authMessage').textContent=signup?'Periksa email untuk mengonfirmasi akun sebelum masuk.':'Jika email terdaftar, tautan pemulihan akan dikirim ke alamat tersebut.';
+        $('authMessage').textContent='Jika email terdaftar, tautan pemulihan akan dikirim ke alamat tersebut.';
       }
     }catch(err){
       message.className='';
       message.textContent=({invalid_credentials:'Email atau kata sandi salah.',email_not_confirmed:'Konfirmasi email Anda sebelum masuk.',over_email_send_rate_limit:'Tunggu sebentar sebelum meminta email lagi.',weak_password:'Gunakan kata sandi yang lebih kuat.'})[err.code]||err.message;
     }finally{
+      if(paymentWindow&&!paymentWindow.closed)paymentWindow.close();
       button.disabled=false;button.textContent=submit;
       document.querySelectorAll('.welcome [data-do]').forEach(b=>b.disabled=false);
     }
@@ -375,8 +463,9 @@ async function act(action,id){
     case 'close':$('modal').close();break;
     case 'retry':sync();break;
     case 'reload':if(confirm('Buang perubahan lokal yang belum tersinkron dan gunakan data server?'))sync(true);break;
+    case 'checkAccess':await checkAccess();break;
     case 'exit':
-      if(mode==='cloud'){
+      if(mode==='cloud'||$('activation')){
         if(busy)throw Error('Tunggu proses sinkronisasi selesai.');
         if(dirty&&!confirm('Perubahan belum terkirim dan akan tetap tersimpan di browser ini. Keluar?'))return;
         const result=await db.auth.signOut({scope:'local'});
@@ -467,8 +556,8 @@ function initAuth(){
   db=window.supabase.createClient(cfg.supabaseUrl.replace(/\/(rest\/v1\/?)?$/,''),cfg.supabaseAnonKey);
   db.auth.onAuthStateChange((event,session)=>{
     if(event==='SIGNED_OUT'||(mode==='cloud'&&session?.user.id!==user?.id)){
-      if(mode==='cloud'){
-        if(!dirty)localStorage.removeItem(key);
+      if(mode==='cloud'||$('activation')){
+        if(key&&!dirty)localStorage.removeItem(key);
         leave();render();
       }
       user=null;return;
@@ -476,7 +565,7 @@ function initAuth(){
     if(!session)return;
     user=session.user;
     if(event==='PASSWORD_RECOVERY'){recovering=true;leave();landing();authForm('recover')}
-    else if(event==='INITIAL_SESSION'&&!recovering&&!mode&&!$('modal').open)start('cloud');
+    else if(event==='INITIAL_SESSION'&&!recovering&&!mode&&!$('modal').open)setTimeout(()=>{if(!mode&&!recovering)checkAccess()},0);
   });
 }
 if(cfg?.supabaseUrl&&cfg.supabaseAnonKey){
