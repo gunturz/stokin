@@ -326,7 +326,7 @@ function waiting(email,signedIn,access='pending'){
     ${failed?'<p>Periksa koneksi dan coba lagi. Jika kendala berlanjut, hubungi Guntur. Jangan melakukan pembayaran ulang.</p>':`
     ${offer}<ol>
       ${signedIn?'':'<li>Periksa email untuk mengonfirmasi akun. Jika sudah punya akun, masuk untuk memeriksa statusnya.</li>'}
-      <li>Hubungi Guntur di WhatsApp untuk mengecek akun dan rincian pembayaran.</li>
+      <li>Jika WhatsApp tidak terbuka otomatis, tekan tombol WhatsApp di bawah untuk menghubungi Guntur.</li>
       <li>Setelah pembayaran diverifikasi, admin akan mengaktifkan akses toko Anda.</li>
     </ol>
     <p class="mut">Sudah membayar? Tunggu konfirmasi tanpa membayar lagi. Jangan bagikan kata sandi atau kode verifikasi.</p>`}
@@ -407,16 +407,7 @@ function authForm(type){
     if(button.disabled)return;
     const f=Object.fromEntries(new FormData(form));
     const message=$('authMessage');
-    let paymentWindow;
     try{
-      if(signup&&db){
-        paymentWindow=window.open('about:blank','_blank');
-        if(paymentWindow){
-          paymentWindow.opener=null;
-          paymentWindow.document.title='StokIn';
-          paymentWindow.document.body.textContent='Menyiapkan pendaftaran StokIn...';
-        }
-      }
       message.textContent='';button.disabled=true;button.textContent='Memproses...';
       document.querySelectorAll('.welcome [data-do]').forEach(b=>b.disabled=true);
       if(!db)throw Error('Layanan akun belum terhubung. Periksa internet atau gunakan mode demo.');
@@ -432,10 +423,8 @@ function authForm(type){
         const signedIn=!!result.data.session;
         if(signedIn)user=result.data.user;
         waiting(f.email,signedIn);
-        if(paymentWindow&&!paymentWindow.closed){
-          paymentWindow.location.replace(paymentLink(f.email));
-          paymentWindow=null;
-        }
+        // Jika browser memblokir tab baru, tautan di halaman aktivasi tetap tersedia.
+        $('pay').click();
       }else if(result.data.session||recover){
         recovering=false;user=result.data.user;await checkAccess();
       }else{
@@ -445,9 +434,9 @@ function authForm(type){
       }
     }catch(err){
       message.className='';
-      message.textContent=({invalid_credentials:'Email atau kata sandi salah.',email_not_confirmed:'Konfirmasi email Anda sebelum masuk.',over_email_send_rate_limit:'Tunggu sebentar sebelum meminta email lagi.',weak_password:'Gunakan kata sandi yang lebih kuat.'})[err.code]||err.message;
+      message.textContent=({over_request_rate_limit:'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',user_already_exists:'Email sudah terdaftar. Silakan masuk atau gunakan lupa kata sandi.',email_address_invalid:'Alamat email tidak valid. Periksa kembali email Anda.',email_address_not_authorized:'Layanan email belum dapat mengirim konfirmasi ke alamat ini. Hubungi Guntur.',unexpected_failure:'Server gagal memproses permintaan. Hubungi Guntur jika masalah berlanjut.',invalid_credentials:'Email atau kata sandi salah.',email_not_confirmed:'Konfirmasi email Anda sebelum masuk.',over_email_send_rate_limit:'Tunggu sebentar sebelum meminta email lagi.',weak_password:'Gunakan kata sandi yang lebih kuat.'})[err.code]||err.message;
+      message.scrollIntoView({block:'nearest'});
     }finally{
-      if(paymentWindow&&!paymentWindow.closed)paymentWindow.close();
       button.disabled=false;button.textContent=submit;
       document.querySelectorAll('.welcome [data-do]').forEach(b=>b.disabled=false);
     }

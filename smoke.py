@@ -20,6 +20,8 @@ with sync_playwright() as pw:
         resetPasswordForEmail:async (email,opts)=>{requests.push(opts.redirectTo);return {data:{}}},
         signInWithPassword:async ()=>({error:{code:'invalid_credentials'}})
     }}''')
+    popups=[]
+    p.on('popup',lambda popup:popups.append(popup.url))
     click('signup')
     field('email','test@example.invalid')
     field('password','test12345')
@@ -29,7 +31,13 @@ with sync_playwright() as pw:
     p.click('#auth button[type=submit]')
     assert 'Tidak perlu membayar' in p.inner_text('#authMessage')
     assert p.evaluate('requests.length')==0
-    p.evaluate('window.ready=true')
+    assert not popups
+    p.evaluate('''window.ready=true;window.savedSignup=db.auth.signUp;
+        db.auth.signUp=async()=>({error:{code:'over_email_send_rate_limit'}})''')
+    p.click('#auth button[type=submit]')
+    assert 'Tunggu sebentar' in p.inner_text('#authMessage')
+    assert not popups and p.is_enabled('#auth button[type=submit]')
+    p.evaluate('db.auth.signUp=window.savedSignup;void 0')
     with p.context.expect_event('request',predicate=lambda r:r.url.startswith('https://wa.me/')) as sent:
         p.click('#auth button[type=submit]')
     assert 'mengonfirmasi' in p.inner_text('#activation')
