@@ -309,10 +309,10 @@ function csv(action){
 
 
 const plan='Rp49.000 per pengguna per bulan';
-const offer=`<div class="offer"><small>Harga rencana</small><strong>${plan}</strong><small>Aktif satu bulan sejak persetujuan admin. Perpanjangan manual.</small></div>`;
+const offer=`<div class="offer"><small>Harga langganan</small><strong>${plan}</strong><small>Aktif satu bulan sejak persetujuan admin. Perpanjangan manual.</small></div>`;
 const adminPhone='6285773619792';
 function paymentLink(email){
-  const text=`Halo Guntur, saya ingin berlangganan StokIn untuk akun ${email}. Harga rencana ${plan}. Mohon cek status akun dan konfirmasi nominal serta cara pembayaran. Terima kasih.`;
+  const text=`Halo Guntur, saya ingin berlangganan StokIn untuk akun ${email}. Harga langganannya ${plan}. Mohon cek status akun saya dan informasikan cara pembayarannya. Terima kasih.`;
   return `https://wa.me/${adminPhone}?text=${encodeURIComponent(text)}`;
 }
 function waiting(email,signedIn,access='pending'){

@@ -27,7 +27,8 @@ with sync_playwright() as pw:
     field('password','test12345')
     p.click('#reveal')
     assert p.input_value('#password')=='test12345' and p.get_attribute('#password','type')=='text'
-    assert 'Rp49.000' in p.inner_text('.offer')
+    assert 'Harga langganan' in p.inner_text('.offer')
+    assert 'Rp49.000 per pengguna per bulan' in p.inner_text('.offer')
     p.click('#auth button[type=submit]')
     assert 'Tidak perlu membayar' in p.inner_text('#authMessage')
     assert p.evaluate('requests.length')==0
@@ -43,6 +44,7 @@ with sync_playwright() as pw:
     assert 'mengonfirmasi' in p.inner_text('#activation')
     url=p.get_attribute('#pay','href')
     assert sent.value.url==url and 'test12345' not in url and 'test%40example.invalid' in url
+    assert 'rencana' not in url and 'rencana' not in p.inner_text('#activation')
     assert 'Rp49.000' in url and url.startswith('https://wa.me/6285773619792?')
     assert p.evaluate('document.body.scrollWidth<=innerWidth')
     click('backLogin')

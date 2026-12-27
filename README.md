@@ -26,7 +26,7 @@ Jalankan server lokal di port 8071. Dengan Python Playwright dan Chromium terpas
 
 ## Persetujuan langganan StokIn
 
-Harga rencana dari revisi P9–P12 adalah Rp49.000 per pengguna per bulan. Mode demo dan penyimpanan lokal tetap dapat dibuka tanpa berlangganan. Pembayaran berlaku untuk akun cloud, dengan perpanjangan manual.
+Harga langganan StokIn adalah Rp49.000 per pengguna per bulan. Mode demo dan penyimpanan lokal tetap dapat dibuka tanpa berlangganan. Pembayaran berlaku untuk akun cloud, dengan perpanjangan manual.
 
 ### Persiapan
 
