@@ -167,7 +167,7 @@ function landing(){
       ${btn('demo','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5-3.5z" fill="currentColor" stroke-linejoin="round"/></svg>Coba demo tanpa daftar','wide demoBtn')}
       ${btn('local','Buka stok lokal di perangkat ini','textBtn localBtn')}
     </div>
-  </div><footer class="help">${info}</footer>`;
+  </div><footer class="help">${info}<a href="./admin.html">Masuk admin</a></footer>`;
   authForm('login');
 }
 const navNames=['Beranda','Barang','Transaksi','Riwayat','Akun'];
@@ -317,20 +317,21 @@ function paymentLink(email){
 }
 function waiting(email,signedIn,access='pending'){
   const failed=access==='error',expired=access==='expired';
+  const restricted=access==='suspended'||access==='rejected';
   leave();
   document.querySelector('nav').hidden=true;
   $('main').innerHTML=`<section id="activation" class="access">
     <span class="pill ${failed?'bad':'lite'}">${failed?'Status belum tersedia':'Aktivasi akun'}</span>
-    <h1>${failed?'Akses belum bisa diperiksa':expired?'Masa akses telah berakhir':'Menunggu konfirmasi admin'}</h1>
+    <h1>${restricted?(access==='suspended'?'Akses dinonaktifkan':'Permintaan ditolak'):failed?'Akses belum bisa diperiksa':expired?'Masa akses telah berakhir':'Menunggu konfirmasi admin'}</h1>
     <strong>${esc(email)}</strong>
-    ${failed?'<p>Periksa koneksi dan coba lagi. Jika kendala berlanjut, hubungi Guntur. Jangan melakukan pembayaran ulang.</p>':`
+    ${restricted?'<p>Hubungi Guntur untuk meninjau status akun Anda. Jangan melakukan pembayaran ulang.</p>':failed?'<p>Periksa koneksi dan coba lagi. Jika kendala berlanjut, hubungi Guntur. Jangan melakukan pembayaran ulang.</p>':`
     ${offer}<ol>
       ${signedIn?'':'<li>Periksa email untuk mengonfirmasi akun. Jika sudah punya akun, masuk untuk memeriksa statusnya.</li>'}
       <li>Jika WhatsApp tidak terbuka otomatis, tekan tombol WhatsApp di bawah untuk menghubungi Guntur.</li>
       <li>Setelah pembayaran diverifikasi, admin akan mengaktifkan akses toko Anda.</li>
     </ol>
     <p class="mut">Sudah membayar? Tunggu konfirmasi tanpa membayar lagi. Jangan bagikan kata sandi atau kode verifikasi.</p>`}
-    <a class="wide ${failed?'':'primary'}" id="pay" href="${failed?'https://wa.me/'+adminPhone:esc(paymentLink(email))}" target="_blank" rel="noopener noreferrer">WhatsApp Guntur &middot; 085773619792</a>
+    <a class="wide ${failed?'':'primary'}" id="pay" href="${failed||restricted?'https://wa.me/'+adminPhone:esc(paymentLink(email))}" target="_blank" rel="noopener noreferrer">WhatsApp Guntur &middot; 085773619792</a>
     ${signedIn?btn('checkAccess','Cek status aktivasi','wide')+btn('exit','Keluar akun','textBtn localBtn'):btn('backLogin','Kembali ke halaman masuk','wide')}
     <p id="accessMessage" role="status"></p>
   </section>`;
@@ -346,7 +347,7 @@ async function getAccess(){
     const probe=await db.from('stokin_access').select('active').limit(0);
     if(probe.error?.code==='PGRST205')return 'active';
   }
-  if(error||!['active','expired','pending'].includes(data))throw Error('Tidak dapat membaca status akun.');
+  if(error||!['active','expired','pending','suspended','rejected'].includes(data))throw Error('Tidak dapat membaca status akun.');
   return data;
 }
 async function checkAccess(){
@@ -364,7 +365,7 @@ async function checkAccess(){
   if(access==='active')start('cloud');
   else{
     waiting(account.email,true,access);
-    if(check)$('accessMessage').textContent='Admin belum mengaktifkan akun ini.';
+    if(check&&access==='pending')$('accessMessage').textContent='Admin belum mengaktifkan akun ini.';
   }
 }
 let recovering=false;

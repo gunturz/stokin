@@ -59,3 +59,53 @@ do $$begin
   assert (select count(*) from public.stokin_inventory)=1;
 end$$;
 select 'PASS access, RLS, expiry and renewal';
+reset role;
+insert into auth.users values ('00000000-0000-0000-0000-000000000003','admin@example.invalid',now());
+insert into public.stokin_admins values ('00000000-0000-0000-0000-000000000003');
+insert into auth.users values ('00000000-0000-0000-0000-000000000004','client@example.invalid',now());
+set role authenticated;
+do $$begin
+  assert not has_table_privilege('authenticated','public.stokin_admins','INSERT');
+  assert not has_function_privilege('anon','public.stokin_admin(text,uuid,text,timestamptz)','EXECUTE');
+  begin
+    perform public.stokin_admin();
+    raise exception 'Unexpected admin access';
+  exception when insufficient_privilege then null;
+  end;
+end$$;
+set test.uid='00000000-0000-0000-0000-000000000003';
+do $$declare
+  client uuid:='00000000-0000-0000-0000-000000000004';
+  summary jsonb;
+  expiry timestamptz;
+begin
+  summary:=public.stokin_admin();
+  assert jsonb_array_length(summary->'customers')=3;
+  assert (select count(*) from public.stokin_inventory)=0;
+  perform public.stokin_admin('reject',client);
+  perform public.stokin_admin('restore',client);
+  summary:=public.stokin_admin('pay',client,'paid-admin');
+  assert jsonb_array_length(summary->'payments')=4;
+  select (x->>'until')::timestamptz into expiry from jsonb_array_elements(summary->'customers') x where x->>'id'=client::text;
+  assert expiry>now();
+  begin
+    perform public.stokin_admin('pay',client,'paid-admin',expiry);
+    raise exception 'Unexpected duplicate';
+  exception when unique_violation then null;
+  end;
+  summary:=public.stokin_admin('pay',client,'renew-admin',expiry);
+  select (x->>'until')::timestamptz into expiry from jsonb_array_elements(summary->'customers') x where x->>'id'=client::text;
+  assert expiry>now()+interval '50 days';
+  perform public.stokin_admin('suspend',client,null,expiry);
+end$$;
+set test.uid='00000000-0000-0000-0000-000000000004';
+do $$begin
+  assert public.stokin_status()='suspended';
+  begin
+    insert into public.stokin_inventory(payload) values ('{"cats":[],"items":[],"history":[]}');
+    raise exception 'Unexpected suspended insert';
+  exception when insufficient_privilege then null;
+  end;
+end$$;
+reset role;
+select 'PASS admin permissions, approval, renewal, restrictions';

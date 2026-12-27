@@ -45,3 +45,32 @@ Harga langganan StokIn adalah Rp49.000 per pengguna per bulan. Mode demo dan pen
 ### Uji migrasi
 
 `test_access.sql` hanya untuk cluster PostgreSQL sementara yang kosong dengan wal_level=logical. Skrip membuat tiruan peran dan skema auth. Jangan jalankan skrip tes di Supabase produksi.
+
+## Dashboard admin
+
+Masuk dari tautan **Masuk admin** di halaman depan, atau buka `/admin.html` di hosting yang sama. Untuk pengujian lokal gunakan http://127.0.0.1:8071/admin.html . Sertakan admin.html, admin.js, dan admin.css saat menerbitkan situs. Admin memerlukan internet. Sesi admin terpisah dari sesi toko dan hanya disimpan di memori tab.
+
+### Menetapkan admin pertama
+
+1. Gunakan akun Supabase Auth StokIn milik pengelola dengan email terverifikasi. Akun ini tidak perlu membeli langganan untuk mengelola pelanggan. Pastikan alamat dan identitas pemilik akun benar di Authentication → Users. Salin **User UID**.
+2. Jalankan seluruh `supabase_schema.sql` terbaru melalui SQL Editor sebagai pemilik proyek. Tidak ada akun yang otomatis menjadi admin.
+3. Ganti `UID_ADMIN` dengan UUID akun pengelola dan jalankan perintah berikut hanya di SQL Editor. Hasilnya harus memuat UID akun yang dimaksud. Jika kosong, periksa UID, konfirmasi email, atau apakah akun sudah terdaftar di stokin_admins.
+
+```sql
+insert into public.stokin_admins (owner_id)
+select id from auth.users
+where id = 'UID_ADMIN'::uuid and email_confirmed_at is not null
+on conflict do nothing
+returning owner_id;
+```
+
+Untuk mencabut hak admin, hapus hanya baris UID tersebut di Table Editor → stokin_admins. Hak diperiksa kembali di server setiap kali data dimuat atau tindakan dikirim. Admin tidak dapat memberi hak admin dari dashboard. Jangan membagikan kata sandi, OTP atau kunci rahasia.
+
+### Mengelola pelanggan
+
+- **Konfirmasi** atau **Perpanjang** mencatat pembayaran Rp49.000 setelah admin mengecek mutasi rekening dan mengisi referensi unik. Satu pembayaran menambah satu bulan. Jika jaringan terputus, cek riwayat dan gunakan referensi yang sama saat mencoba lagi. Jangan masukkan pembayaran yang sama melalui Table Editor dan dashboard.
+- **Menunggu** berarti akun belum aktif, bukan bukti bahwa pelanggan sudah membayar. Email harus terverifikasi sebelum pembayaran bisa dikonfirmasi. Akun lama tanpa tanggal akhir tidak ditagih. Akun admin tidak ditampilkan dalam daftar pelanggan.
+- **Tolak** menunda aktivasi sampai dipulihkan dengan **Tinjau kembali**. **Nonaktifkan** memblokir akses cloud tanpa menghapus stok atau menghentikan waktu langganan. **Pulihkan** mencabut pembatasan tanpa menambah periode langganan.
+- **Ingatkan** membuka draf WhatsApp untuk akun dengan tanggal akhir. Masukkan nomor pelanggan dari percakapan yang benar dan periksa sebelum mengirim. Nomor tidak disimpan oleh dashboard.
+- Rekap berdasarkan bulan persetujuan WIB, dihitung dari jumlah catatan pembayaran dalam database dikali Rp49.000. Bukan hasil rekonsiliasi bank. Filter email tidak mengubah rekap bulanan. Riwayat tindakan tersimpan di stokin_admin_log untuk pemilik proyek.
+- Jalankan `python test_admin.py` untuk pengujian browser dengan layanan tiruan. Uji hak akses PostgreSQL memakai `test_access.sql` di cluster sementara kosong saja.

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>StokIn · Admin</title>
+<link rel="icon" href="icons/icon.svg">
+<meta name="theme-color" content="#ffffff">
+<script>
+  try {
+    const theme=localStorage.getItem('stokin_admin_theme') || localStorage.getItem('stokin_theme');
+    document.documentElement.classList.toggle('dark',theme==='dark');
+  } catch {}
+</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="admin.css">
+<script defer src="config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="admin.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <strong class="logo"><img src="icons/icon.svg" width="36" height="36" alt="">StokIn</strong>
+  <span class="lite pill">Admin</span>
+  <button id="adminTheme" type="button" aria-label="Mode gelap" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path class="moon" d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/>
+      <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+    </svg>
+  </button>
+  <a href="./">Ke toko</a><button id="logout" hidden>Keluar</button>
+</div></header>
+<main class="wrap">
+  <div id="notice" role="alert"></div>
+  <section id="login" class="access">
+    <h1>Masuk sebagai admin</h1>
+    <p class="mut">Gunakan akun StokIn yang telah diberi akses admin.</p>
+    <form id="credentials">
+      <label>Alamat email<input type="email" required autocomplete="username" name="email"></label>
+      <label>Kata sandi<input type="password" required autocomplete="current-password" name="password"></label>
+      <button class="primary wide" id="signin">Masuk ke dashboard</button>
+    </form>
+    <small>Sesi admin berakhir saat halaman dimuat ulang atau ditutup.</small>
+  </section>
+  <div id="panel" hidden>
+    <div class="row heading"><div><small id="identity"></small><h1>Kelola langganan</h1></div><button id="refresh">Muat ulang</button></div>
+    <div class="stats" id="metrics"></div>
+    <section class="income">
+      <div><small>Pendapatan bulan terpilih</small><strong id="income"></strong><small id="calculation"></small></div>
+      <label>Bulan laporan (WIB)<input type="month" id="month" required></label>
+    </section>
+    <section>
+      <div class="switcher" role="group" aria-label="Tampilan laporan">
+        <button id="customers" aria-pressed="true">Pelanggan</button>
+        <button id="payments" aria-pressed="false">Pembayaran</button>
+      </div>
+      <div class="fields">
+        <label>Cari pelanggan<input id="search" type="search" placeholder="Email" autocomplete="off"></label>
+        <label id="filterLabel">Status<select id="filter">
+          <option value="">Semua status</option><option value="pending">Menunggu</option>
+          <option value="active">Aktif</option><option value="expired">Kedaluwarsa</option>
+          <option value="suspended">Dinonaktifkan</option><option value="rejected">Ditolak</option>
+        </select></label>
+      </div>
+      <small id="count" role="status"></small><div id="records"></div>
+    </section>
+  </div>
+</main>
+<dialog id="modal">
+  <form id="actionForm">
+    <h2 id="title"></h2><p id="target"></p><div id="body"></div>
+    <p id="error" role="alert"></p>
+    <div class="actions"><button type="button" id="cancel">Batal</button><button id="submit" class="primary">Simpan</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
