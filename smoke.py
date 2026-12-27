@@ -1,0 +1,76 @@
+from playwright.sync_api import sync_playwright
+import json
+with sync_playwright() as pw:
+    b=pw.chromium.launch()
+    p=b.new_page(viewport={"width":360,"height":780})
+    p.set_default_timeout(3000)
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.route('https://**/*',lambda route:route.abort())
+    p.goto('http://127.0.0.1:8071/')
+    def click(s): p.locator('[data-do="'+s+'"]:visible').first.click()
+    def tab(i):
+        p.locator('#tabs button').nth(i).click()
+        assert p.evaluate('document.body.scrollWidth<=innerWidth'),i
+    def field(k,v):p.locator('[name='+k+']:visible').fill(str(v))
+    def submit():p.locator('dialog button[type=submit]').click()
+    click('demo')
+    for i in range(5):tab(i)
+    tab(1)
+    click('out')
+    field('amount',99);submit()
+    assert 'cukup' in p.locator('#error').inner_text()
+    field('amount',4);submit()
+    assert p.evaluate('state.items[0].qty')==8
+    tab(2);field('amount',3);p.locator('#transaction button').click()
+    assert p.evaluate('state.items[0].qty')==11
+    tab(3)
+    with p.expect_download() as download:click('historycsv')
+    assert 'Penjualan' in download.value.path().read_text(encoding='utf8')
+    tab(4)
+    with p.expect_download() as download:click('backup')
+    backup=download.value.path()
+    p.on('dialog',lambda d:d.accept())
+    click('reset')
+    assert p.evaluate('state.items[0].qty')==12
+    p.locator('#file').set_input_files({'name':'data.json','mimeType':'application/json','buffer':backup.read_bytes()})
+    p.wait_for_function('state.items[0].qty===11')
+    click('exit');click('local')
+    assert p.evaluate('state.items.length')==0
+    click('item');field('name','Gula');field('cat','Sembako');field('qty',10);field('min',4);field('target',20);submit()
+    p.evaluate('navigator.serviceWorker.ready.then(()=>true)')
+    p.context.set_offline(True);p.reload();click('local')
+    assert p.evaluate('state.items[0].qty')==10
+    tab(4);click('exit');click('demo')
+    assert p.evaluate('state.items[0].qty')==11
+    print('PASS local, demo, CSV, JSON, transaction, offline, mobile',errors)
+    assert not errors
+    p.context.set_offline(False)
+    p.evaluate("""async ()=>{
+      window.remote=null;
+      window.fail=false;
+      user={id:'test-1',email:'test@example.test'};
+      db={channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){},
+        from(){return {select(){return this},eq(){return this},
+         async maybeSingle(){return fail?{error:Error('offline')}:{data:structuredClone(remote)}},
+         insert(v){this.next=v;return this},update(v){this.next=v;return this},
+         async single(){remote=structuredClone(this.next);return {data:remote}}}}};
+      start('cloud');
+    }""")
+    p.wait_for_function('!busy')
+    click('item');field('name','Tepung');field('cat','Bahan');field('qty',8);submit()
+    p.wait_for_function('remote?.revision===1 && !dirty')
+    p.evaluate("fail=true")
+    tab(1);click('out');submit()
+    p.wait_for_function('dirty && !busy')
+    p.evaluate("fail=false; window.dispatchEvent(new Event('online'))")
+    p.wait_for_function('!dirty && remote.revision===2 && remote.payload.items[0].qty===7')
+    p.evaluate("remote.revision++;remote.payload._version='other';remote.payload.items[0].qty=12")
+    click('in');submit()
+    p.wait_for_function('conflict')
+    assert p.evaluate('state.items[0].qty===8 && remote.payload.items[0].qty===12')
+    click('reload')
+    p.wait_for_function('!conflict && state.items[0].qty===12')
+    assert not errors,errors
+    print('PASS simulated sync, reconnect, concurrent update conflict')
+    b.close()

@@ -1,92 +1,14 @@
-// StokIn - Service Worker (Offline-first PWA)
-const CACHE_NAME = 'stokin-pwa-v1.0.1';
-
-const PRECACHE_ASSETS = [
-  './',
-  './index.html',
-  './config.js',
-  './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-192.png',
-  './icons/icon-maskable-512.png',
-  './icons/icon-apple-180.png',
-  './icons/icon.svg'
-];
-
-// 1. Install Event: Cache Core App Shell
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .then(() => self.skipWaiting())
-  );
+const CACHE = 'stokin-pwa-v3.2';
+const files = ['./','./index.html','./config.js','./style.css','./app.js','./manifest.webmanifest',
+ ...['icon-192.png','icon-512.png','icon-maskable-192.png','icon-maskable-512.png','icon-apple-180.png','icon.svg'].map(f=>'./icons/'+f)];
+self.addEventListener('install', e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
+self.addEventListener('activate', e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys
+ .filter(k=>k.startsWith('stokin-pwa-') && k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+const assets = files.map(f=>new URL(f,self.location).href);
+self.addEventListener('fetch', e=>{
+ const url = new URL(e.request.url);
+ if(e.request.method!=='GET' || url.origin!==location.origin) return;
+ url.search='';
+ if(!assets.includes(url.href)) return;
+ e.respondWith(caches.open(CACHE).then(async cache=>(await cache.match(url.href)) || fetch(e.request)));
 });
-
-// 2. Activate Event: Clean old caches & take control immediately
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            console.log('[SW] Menghapus cache lama:', cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
-  );
-});
-
-// 3. Fetch Event: Network-First for Navigation (HTML), Cache-First for Assets
-self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
-  if (event.request.method !== 'GET') return;
-
-  const url = new URL(event.request.url);
-
-  // If navigating to an HTML page: Network first, fallback to cached index.html
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          return caches.match('./index.html') || caches.match(event.request);
-        })
-    );
-    return;
-  }
-
-  // For static assets (icons, manifest, etc.): Cache First, then network fallback
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // In the background, fetch fresh copy to keep cache warm
-        fetch(event.request).then((freshResponse) => {
-          if (freshResponse && freshResponse.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, freshResponse));
-          }
-        }).catch(() => {/* Ignore background fetch failure in offline mode */});
-        return cachedResponse;
-      }
-
-      // Not in cache, fetch from network
-      return fetch(event.request).then((networkResponse) => {
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
-          return networkResponse;
-        }
-        const responseClone = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-        return networkResponse;
-      });
-    })
-  );
-});
-
