@@ -14,6 +14,25 @@ with sync_playwright() as pw:
         assert p.evaluate('document.body.scrollWidth<=innerWidth'),i
     def field(k,v):p.locator('[name='+k+']:visible').fill(str(v))
     def submit():p.locator('dialog button[type=submit]').click()
+    p.evaluate('''window.requests=[];db={auth:{
+        signUp:async f=>{requests.push(f.options.emailRedirectTo);return {data:{}}},
+        resetPasswordForEmail:async (email,opts)=>{requests.push(opts.redirectTo);return {data:{}}},
+        signInWithPassword:async ()=>({error:{code:'invalid_credentials'}})
+    }}''')
+    click('signup')
+    field('email','test@example.invalid')
+    field('password','test12345')
+    p.click('#reveal')
+    assert p.input_value('#password')=='test12345' and p.get_attribute('#password','type')=='text'
+    p.click('#auth button[type=submit]')
+    assert 'mengonfirmasi' in p.inner_text('#authMessage')
+    click('forgot')
+    assert p.input_value('#authEmail')=='test@example.invalid'
+    p.click('#auth button[type=submit]')
+    assert p.evaluate('requests')==[p.url,p.url]
+    field('password','invalid123')
+    p.click('#auth button[type=submit]')
+    assert 'salah' in p.inner_text('#authMessage')
     click('demo')
     for i in range(5):tab(i)
     tab(1)

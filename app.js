@@ -144,14 +144,26 @@ const info=`<details><summary>Tentang & kontak</summary><p>StokIn membantu pemil
 <a class="lite" href="https://wa.me/6285773619792" target="_blank" rel="noopener noreferrer">WhatsApp Guntur · 085773619792</a></details>
 <details><summary>Privasi & ketentuan layanan</summary><p>Mode lokal dan demo menyimpan data di browser ini sampai dihapus. Akun menggunakan email untuk autentikasi Supabase dan menyimpan data usaha di database serta perangkat. Keluar dari akun menghapus salinan yang sudah tersinkron di perangkat ini. Hindari memasukkan data pribadi pelanggan. Berkas ekspor memuat data usaha.</p>
 <p>Berbagi daftar belanja membuka WhatsApp dengan teks daftar. Periksa penerima sebelum mengirim. StokIn tidak memproses pesanan khusus, pembayaran, pembatalan, atau pengembalian dana. Hubungi Guntur untuk bantuan atau permintaan penghapusan akun.</p></details>`;
+
 function landing(){
   document.querySelector('nav').hidden=true;
-  $('main').innerHTML=`<div class="entry grid"><section class="hero"><small>STOKIN UNTUK UMKM</small>
-  <h1>Barang apa yang perlu dibeli hari ini?</h1><p>Catat barang masuk dan keluar. Lihat persediaan yang menipis dan bagikan daftar belanja ke pemasok.</p>
-  ${btn('demo','Coba demo tanpa daftar →','wide')}<small>Gunakan data contoh yang bisa direset kapan saja.</small></section>
-  <section><h2>Kelola persediaan</h2><p class="mut">Masuk untuk menyinkronkan data antarperangkat.</p>
-  ${btn('login','Masuk','primary wide')}${btn('signup','Daftar akun','wide')}${btn('local','Buka stok lokal','lite wide')}
-  <small>Stok lokal hanya tersimpan di browser ini.</small></section></div><section>${info}</section>`;
+  $('main').innerHTML=`<div class="welcome">
+    <aside class="intro">
+      <img src="icons/shop.svg" alt="" width="480" height="320">
+      <h2>Stok terpantau,<br>belanja lebih terencana.</h2>
+      <p>Catat barang masuk dan keluar, lalu lihat apa saja yang perlu dibeli untuk toko Anda.</p>
+    </aside>
+    <div class="access">
+      <div class="switcher" role="group" aria-label="Akses akun">
+        ${btn('login','Masuk')}${btn('signup','Daftar')}
+      </div>
+      <div id="authPanel"></div>
+      <div class="divider">atau</div>
+      ${btn('demo','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5-3.5z" fill="currentColor" stroke-linejoin="round"/></svg>Coba demo tanpa daftar','wide demoBtn')}
+      ${btn('local','Buka stok lokal di perangkat ini','textBtn localBtn')}
+    </div>
+  </div><footer class="help">${info}</footer>`;
+  authForm('login');
 }
 const navNames=['Beranda','Barang','Transaksi','Riwayat','Akun'];
 const paths=['M3 10 12 3 21 10V21H15V14H9V21H3Z','M3 7 12 2 21 7V17L12 22 3 17Z M3 7 12 12 21 7 M12 12V22 M8 5 16 9','M3 3H21V21H3Z M7 12H17 M12 7V17','M3 12A9 9 0 1 0 6 5L3 8M3 3V8H8 M12 7V12L16 15','M8 7A4 4 0 1 0 16 7 4 4 0 1 0 8 7 M4 21V19Q4 14 12 14T20 19V21Z'];
@@ -289,25 +301,70 @@ function csv(action){
   const cell=v=>typeof v==='number'?v:`"${(/^\s*[=+@-]/.test(v)?"'":'')+String(v).replaceAll('"','""')}"`;
   download((hist?'riwayat':action==='csv'?'stok':'belanja')+'.csv','\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
+
+let recovering=false;
 function authForm(type){
-  const title={login:'Masuk',signup:'Daftar akun',forgot:'Kirim tautan pemulihan',recover:'Simpan kata sandi baru'}[type];
-  dialog(title,(type==='recover'?'':field('Email','email','','email'))+
-    (type==='forgot'?'':field('Kata sandi','password','','password','minlength="8" placeholder="Minimal 8 karakter"'))+
-    (type==='login'?btn('forgot','Lupa kata sandi?'):''),
-    async f=>{
-      if(!db)throw Error('Layanan akun belum terhubung. Periksa internet lalu muat ulang, atau gunakan mode demo.');
+  const login=type==='login',signup=type==='signup',forgot=type==='forgot',recover=type==='recover';
+  const email=$('authEmail')?.value||'';
+  const [title,tip,submit]={
+    login:['Selamat datang kembali','Masuk untuk mengelola stok toko Anda.','Masuk'],
+    signup:['Buat akun StokIn','Simpan dan akses stok Anda dari berbagai perangkat.','Buat akun'],
+    forgot:['Lupa kata sandi?','Masukkan email akun Anda untuk menerima tautan pemulihan.','Kirim tautan pemulihan'],
+    recover:['Atur kata sandi baru','Gunakan minimal 8 karakter.','Simpan kata sandi baru']
+  }[type];
+  const switcher=document.querySelector('.switcher');
+  switcher.hidden=forgot||recover;
+  switcher.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.do===type));
+  $('authPanel').innerHTML=`<h1>${title}</h1><p class="mut">${tip}</p>
+    <form id="auth" autocomplete="on">
+    ${recover?'':`<label for="authEmail">Alamat email</label>
+      <div class="control"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
+      <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="nama@email.com" required value="${esc(email)}"></div>`}
+    ${forgot?'':`<div class="row"><label for="password">Kata sandi${recover?' baru':''}</label>
+      ${login?btn('forgot','Lupa kata sandi?','textBtn'):''}</div>
+      <div class="control"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+      <input id="password" name="password" type="password" required ${login?'':'minlength="8"'} autocomplete="${login?'current':'new'}-password" placeholder="${login?'Masukkan kata sandi':'Minimal 8 karakter'}">
+      <button type="button" id="reveal" aria-label="Tampilkan kata sandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M3 3l18 18"/></svg></button></div>`}
+    <p id="authMessage" role="alert"></p>
+    <button class="primary wide" type="submit">${submit}</button></form>
+    ${forgot||recover?btn('login','? Kembali ke halaman masuk','textBtn'):''}`;
+  if(!forgot)$('reveal').onclick=()=>{
+    const visible=$('password').type==='password';
+    $('password').type=visible?'text':'password';
+    $('reveal').setAttribute('aria-label',visible?'Sembunyikan kata sandi':'Tampilkan kata sandi');
+    $('slash').style.display=visible?'block':'none';
+  };
+  const form=$('auth');
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const button=form.querySelector('[type=submit]');
+    if(button.disabled)return;
+    const f=Object.fromEntries(new FormData(form));
+    const message=$('authMessage');
+    message.textContent='';button.disabled=true;button.textContent='Memproses?';
+    document.querySelectorAll('.welcome [data-do]').forEach(b=>b.disabled=true);
+    try{
+      if(!db)throw Error('Layanan akun belum terhubung. Periksa internet atau gunakan mode demo.');
       const redirectTo=location.origin+location.pathname;
       const result=await ({login:()=>db.auth.signInWithPassword(f),signup:()=>db.auth.signUp({...f,options:{emailRedirectTo:redirectTo}}),
         forgot:()=>db.auth.resetPasswordForEmail(f.email,{redirectTo}),recover:()=>db.auth.updateUser(f)})[type]();
       if(result.error)throw result.error;
-      $('modal').close();
-      if(result.data.session||type==='recover'){
-        user=result.data.user;start('cloud');
-      }else toast('Periksa email Anda untuk melanjutkan.');
-    },title);
+      if(result.data.session||recover){
+        recovering=false;user=result.data.user;start('cloud');
+      }else{
+        authForm('login');
+        $('authMessage').className='success';
+        $('authMessage').textContent=signup?'Periksa email untuk mengonfirmasi akun sebelum masuk.':'Jika email terdaftar, tautan pemulihan akan dikirim ke alamat tersebut.';
+      }
+    }catch(err){
+      message.className='';
+      message.textContent=({invalid_credentials:'Email atau kata sandi salah.',email_not_confirmed:'Konfirmasi email Anda sebelum masuk.',over_email_send_rate_limit:'Tunggu sebentar sebelum meminta email lagi.',weak_password:'Gunakan kata sandi yang lebih kuat.'})[err.code]||err.message;
+    }finally{
+      button.disabled=false;button.textContent=submit;
+      document.querySelectorAll('.welcome [data-do]').forEach(b=>b.disabled=false);
+    }
+  };
 }
-
-
 async function act(action,id){
   const x=state.items.find(y=>y.id===id);
   switch(action){
@@ -418,8 +475,8 @@ function initAuth(){
     }
     if(!session)return;
     user=session.user;
-    if(event==='PASSWORD_RECOVERY')authForm('recover');
-    else if(event==='INITIAL_SESSION'&&!mode&&!$('modal').open)start('cloud');
+    if(event==='PASSWORD_RECOVERY'){recovering=true;leave();landing();authForm('recover')}
+    else if(event==='INITIAL_SESSION'&&!recovering&&!mode&&!$('modal').open)start('cloud');
   });
 }
 if(cfg?.supabaseUrl&&cfg.supabaseAnonKey){
