@@ -86,6 +86,13 @@ with sync_playwright() as pw:
     p.evaluate('navigator.serviceWorker.ready.then(()=>true)')
     p.context.set_offline(True);p.reload();click('local')
     assert p.evaluate('state.items[0].qty')==10
+    tab(4);click('erase');click('close')
+    assert p.evaluate('state.items.length===1 && state.history.length===1')
+    click('erase');field('confirmErase','hapus');submit()
+    assert p.is_visible('#error') and p.evaluate('state.items.length===1')
+    field('confirmErase','HAPUS');submit()
+    p.reload();click('local')
+    assert p.evaluate('!state.items.length && !state.cats.length && !state.history.length')
     tab(4);click('exit');click('demo')
     assert p.evaluate('state.items[0].qty')==11
     print('PASS local, demo, CSV, JSON, transaction, offline, mobile',errors)
@@ -130,5 +137,9 @@ with sync_playwright() as pw:
     click('reload')
     p.wait_for_function('!conflict && state.items[0].qty===12')
     assert not errors,errors
+    tab(4);click('erase');field('confirmErase','HAPUS');submit()
+    p.wait_for_function('!busy && !dirty && remote.revision===4')
+    assert p.evaluate("mode==='cloud' && !remote.payload.items.length && !remote.payload.history.length && !remote.payload.cats.length && !remote.payload.shop")
+    print('PASS erase, cancellation, persistence and mode isolation')
     print('PASS simulated sync, reconnect, concurrent update conflict')
     b.close()

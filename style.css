@@ -101,3 +101,5 @@ main:has(.welcome){padding:clamp(24px,5vh,64px) 0 24px}
 #activation li::marker{color:var(--green);font-weight:700}
 #activation p{margin:14px 0}
 #accessMessage{color:var(--green);text-align:center}
+.danger{background:#b42318;color:white;border-color:transparent}
+.danger:hover{background:#961e16;border-color:transparent}

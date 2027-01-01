@@ -58,14 +58,14 @@ function save(data,rev,pending){
   localStorage.setItem(key,JSON.stringify({...normalized,_revision:rev,_pending:pending}));
   state=normalized;revision=rev;dirty=pending;
 }
-function commit(change){
+function commit(change,successMessage){
   if(conflict||busy) throw Error('Tunggu sinkronisasi atau selesaikan konflik terlebih dahulu.');
   const old=localStorage.getItem(key);
   if(old&&JSON.parse(old)._version!==state._version) throw Error('Data di tab lain berubah. Muat ulang halaman.');
   const copy=structuredClone(state);
   change(copy);copy._version=uid();
   save(copy,revision,mode==='cloud');
-  $('modal').close();render();toast(mode==='cloud'?'Tersimpan di perangkat':'Tersimpan');
+  $('modal').close();render();toast(successMessage||(mode==='cloud'?'Tersimpan di perangkat':'Tersimpan'));
   if(dirty) sync();
 }
 async function sync(discard=false){
@@ -228,11 +228,35 @@ function account(){
   return `<h1>Akun & pengaturan</h1><div class="grid"><div><section><h2>${esc(state.shop||'Usaha saya')}</h2>
     <p>${mode==='cloud'?esc(user.email):mode==='demo'?'Demo dengan data contoh':'Penyimpanan lokal'}</p>
     <div class="actions">${btn('profile','Nama usaha')}${mode==='demo'?btn('reset','Reset demo'):mode==='cloud'?btn('retry','Sinkronkan'):''}${btn('exit',mode==='cloud'?'Keluar akun':'Ganti mode')}</div></section>
-    <section><h2>Cadangan data</h2><div class="actions">${btn('backup','Unduh JSON')}${btn('import','Impor JSON')}</div><input hidden id="file" type="file" accept=".json"></section></div>
+    <section><h2>Cadangan data</h2><div class="actions">${btn('backup','Unduh JSON')}${btn('import','Impor JSON')}</div><input hidden id="file" type="file" accept=".json"></section>
+    <section><h2>Hapus data usaha</h2><p class="mut">Kosongkan semua barang, kategori, riwayat transaksi, dan nama usaha. Akun dan langganan tetap ada.</p>
+    ${btn('erase','Hapus semua data','danger')}</section></div>
     <section><h2>Bantuan</h2><details open><summary>Cara menggunakan StokIn</summary><p>Di Barang, masukkan jumlah awal, batas minimum dan target. Gunakan Transaksi untuk mencatat perubahan. Buka Beranda untuk melihat saran belanja atau Riwayat untuk mengunduh laporan.</p></details>${info}${btn('install','Pasang aplikasi')}</section></div>`;
 }
 
 
+function confirmErase(){
+  const scope=mode==='cloud'
+    ?`Data akun <strong>${esc(user.email)}</strong> juga akan dihapus di perangkat lain setelah sinkronisasi.`
+    :mode==='demo'?'Hanya data demo di browser ini yang dihapus.':'Hanya stok lokal di browser ini yang dihapus.';
+  dialog('Hapus semua data?',`
+    <p>${scope}</p>
+    <p>Nama usaha, <strong>${state.items.length} barang, ${state.cats.length} kategori, dan ${state.history.length} catatan riwayat</strong> akan dihapus. Akun dan langganan tetap ada.</p>
+    <p>Tindakan ini tidak bisa dibatalkan. Unduh cadangan terlebih dahulu jika diperlukan.</p>
+    ${btn('backup','Unduh cadangan JSON','wide')}
+    <label>Ketik <strong>HAPUS</strong> untuk melanjutkan
+      <input name="confirmErase" required autocomplete="off" spellcheck="false">
+    </label>`,f=>{
+      if(f.confirmErase.trim()!=='HAPUS')throw Error('Ketik HAPUS dengan huruf besar.');
+      commit(s=>{
+        for(const k of Object.keys(s))delete s[k];
+        Object.assign(s,empty());
+        query=category=from=to='';
+      },mode==='cloud'?'Data dihapus di perangkat ini. Periksa status sinkronisasi.':'Semua data usaha dihapus.');
+    },'Hapus semua data');
+  $('editor').querySelector('[type=submit]').className='danger wide';
+  $('editor').querySelector('[data-do=close]').textContent='Batal';
+}
 function dialog(title,body,submit,action='Simpan'){
   $('editor').innerHTML=`<div class="row"><h2>${title}</h2>${btn('close','Tutup')}</div><p></p>${body}<p role="alert" id="error"></p>
     ${submit?`<button class="primary wide" type="submit">${action}</button>`:''}`;
@@ -462,6 +486,7 @@ async function act(action,id){
         if(result.error)throw result.error;
       }
       leave();render();break;
+    case 'erase':confirmErase();break;
     case 'reset':if(confirm('Kembalikan semua data demo ke contoh awal?'))commit(s=>Object.assign(s,demo()));break;
     case 'profile':dialog('Nama usaha',field('Nama usaha','shop',state.shop),f=>commit(s=>s.shop=f.shop.trim()));break;
     case 'item':itemForm(x);break;
